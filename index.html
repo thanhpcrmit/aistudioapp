@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Help the Vietnam-Singapore working group quickly review a green-digital project pipeline and identify top projects for pilot support.">
+    <title>Green-Digital Project Prioritisation Assistant</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Include SheetJS CDN for client-side Excel/CSV parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Dashboard Header -->
+        <header>
+            <div class="logo-section">
+                <h1>Green-Digital Project Prioritisation Assistant</h1>
+                <p>Vietnam-Singapore Working Group Decision Support Platform</p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <button class="btn-upload" id="btn-upload">📁 Upload Excel or CSV</button>
+                <input type="file" id="file-upload" accept=".xlsx,.xls,.csv" style="display: none;">
+                <span class="badge">Pilot Support Pipeline</span>
+            </div>
+        </header>
+        <div id="upload-error-banner" style="display: none; background: rgba(244, 63, 94, 0.15); border: 1px solid var(--accent-red); color: #fda4af; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1.5rem; font-size: 0.9rem; align-items: center; justify-content: space-between;">
+            <span id="upload-error-text"></span>
+            <button onclick="document.getElementById('upload-error-banner').style.display='none'" style="background: none; border: none; color: inherit; font-size: 1.1rem; cursor: pointer; font-weight: 700; margin-left: 1rem;">&times;</button>
+        </div>
+
+        <!-- Main Dashboard Layout -->
+        <div class="dashboard-grid">
+            <!-- Left Side Panel (Controls and Audits) -->
+            <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                
+                <!-- Section 2: Priority Settings -->
+                <div class="card" id="priority-settings">
+                    <h2>
+                        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                        Priority Settings
+                    </h2>
+                    <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.25rem;">
+                        Adjust weight settings to prioritise pipeline support. Weights are normalised dynamically.
+                    </p>
+                    <div class="slider-group">
+                        <div class="slider-container">
+                            <div class="slider-header">
+                                <span class="slider-label">Climate Impact</span>
+                                <span class="slider-value" id="weight-climate-val">33%</span>
+                            </div>
+                            <input type="range" class="custom-slider" id="slider-climate" min="0" max="100" value="50">
+                        </div>
+                        <div class="slider-container">
+                            <div class="slider-header">
+                                <span class="slider-label">Readiness</span>
+                                <span class="slider-value" id="weight-readiness-val">33%</span>
+                            </div>
+                            <input type="range" class="custom-slider" id="slider-readiness" min="0" max="100" value="50">
+                        </div>
+                        <div class="slider-container">
+                            <div class="slider-header">
+                                <span class="slider-label">Singapore Relevance</span>
+                                <span class="slider-value" id="weight-singapore-val">34%</span>
+                            </div>
+                            <input type="range" class="custom-slider" id="slider-singapore" min="0" max="100" value="50">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 1: Data Quality Warnings -->
+                <div class="card" id="data-quality-warnings">
+                    <h2>
+                        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        Data Quality Warnings (<span id="warnings-count">0</span>)
+                    </h2>
+                    <div class="warnings-list" id="warnings-list">
+                        <!-- Loaded dynamically via JS -->
+                        <div style="color: var(--text-secondary); text-align: center; padding: 2rem 0; font-size: 0.9rem;">
+                            Scanning pipeline dataset...
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Right Side Panel (Results and Actions) -->
+            <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                
+                <!-- Section 3: Top 3 Recommended Projects -->
+                <div class="card" id="recommended-projects">
+                    <h2>
+                        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
+                        Top 3 Recommended Pilot Projects
+                    </h2>
+                    <div class="top-projects-container" id="top-projects-container">
+                        <!-- Top projects cards inserted here -->
+                    </div>
+                </div>
+
+                <!-- Section 4: Executive Brief -->
+                <div class="card full-width-section" id="executive-brief">
+                    <div class="brief-header">
+                        <h2>
+                            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            Working Group Executive Brief
+                        </h2>
+                        <button class="btn-generate" id="btn-generate">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H18"/></svg>
+                            Generate Brief
+                        </button>
+                    </div>
+                    <div class="brief-content" id="brief-content">
+                        Click "Generate Brief" above to compile the pilot pipeline recommendations and leader actions.
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript logic -->
+    <script src="script.js"></script>
+</body>
+</html>
